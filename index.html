@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اختبار كتاب الطهارة - المياه</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #f4f7f6; color: #1d2b28; font-family: Tahoma, Arial, sans-serif; line-height: 1.8; }
+  main { max-width: 650px; margin: auto; }
+  h1 { background: #ffa07a; text-align: center; border-radius: 40px; padding: 10px; font-size: 1.3rem; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 14px; border: 2px solid #dde7e4; }
+  .card.ok { border-color: #1e9e5a; background: #effbf4; }
+  .card.no { border-color: #d64545; background: #fff1f1; }
+  .type { display: inline-block; background: #7fffd4; border-radius: 8px; padding: 0 10px; font-size: .8rem; }
+  .q { font-weight: bold; margin: 8px 0; }
+  label { display: block; padding: 8px 10px; border: 1px solid #ccd8d5; border-radius: 10px; margin: 6px 0; cursor: pointer; }
+  input[type=text] { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #aabbb6; border-radius: 10px; font-family: inherit; }
+  .feedback { margin-top: 8px; font-size: .95rem; }
+  button { width: 100%; padding: 12px; font-size: 1.1rem; border: 0; border-radius: 12px; background: #14806a; color: #fff; cursor: pointer; margin-bottom: 12px; font-family: inherit; }
+  #result { text-align: center; font-size: 1.2rem; font-weight: bold; }
+</style>
+</head>
+<body>
+<main>
+  <h1>كتاب الطهارة: اختبار المياه</h1>
+  <p>أجب عن الأسئلة ثم اضغط «صحّح الاختبار». تُقبل الإجابات الكتابية القريبة.</p>
+  <form id="quiz"></form>
+  <div id="result" class="card" hidden></div>
+  <button type="button" id="check">صحّح الاختبار</button>
+  <button type="button" id="again">إعادة الاختبار</button>
+</main>
+
+<script>
+/* ===== الأسئلة =====
+   choice : اختيار من متعدد
+   tf     : صح أو خطأ
+   text   : إجابة كتابية
+            need   = كل مجموعة يجب أن توجد منها كلمة واحدة على الأقل
+            forbid = كلمات تجعل الإجابة خاطئة
+   list   : تعداد (min = أقل عدد مطلوب)
+*/
+const WATERS = [
+  ["سماء", "مطر", "امطار"], ["بحر"], ["نهر", "انهار"], ["ثلج", "ثلوج"],
+  ["برد"], ["عين", "عيون", "ينبوع", "نبع"], ["بئر", "ابار"]
+];
+const NEG = ["غير", "لا", "ليس"];
+
+const QUESTIONS = [
+  { type: "choice", q: "أيّ المياه الآتية طاهر مطهر غير مكروه؟",
+    options: ["الماء المطلق", "الماء المستعمل", "ما شرب منه هرة", "ما شرب منه حمار"], answer: "الماء المطلق" },
+  { type: "choice", q: "ما حكم الماء الذي شربت منه الهرة؟",
+    options: ["طاهر مطهر مكروه", "طاهر مطهر غير مكروه", "طاهر غير مطهر", "نجس"], answer: "طاهر مطهر مكروه" },
+  { type: "choice", q: "الماء المستعمل حكمه:",
+    options: ["طاهر غير مطهر", "طاهر مطهر مكروه", "مشكوك بطهوريته", "نجس"], answer: "طاهر غير مطهر" },
+  { type: "choice", q: "أيّ مما يأتي ليس من الأنواع المذكورة للمياه التي يجوز التطهير بها؟",
+    options: ["ماء الورد", "ماء البرد", "ماء العين", "ماء البئر"], answer: "ماء الورد" },
+  { type: "tf", q: "يجوز التطهير بماء البحر.", answer: "صح" },
+  { type: "tf", q: "الماء المستعمل طاهر ومطهر.", answer: "خطأ" },
+  { type: "tf", q: "الماء القليل الذي حلّت فيه نجاسة ماءٌ نجس.", answer: "صح" },
+  { type: "tf", q: "الماء الذي شرب منه حمار طاهر مطهر غير مكروه.", answer: "خطأ" },
+  { type: "text", q: "ما الماء المشكوك بطهوريته؟", show: "هو ما شرب منه حمار",
+    need: [["حمار", "حمير"]], forbid: ["هرة", "هر", "قط", "قطة", "مستعمل", "مطلق", ...NEG] },
+  { type: "text", q: "الماء الطاهر المطهر المكروه هو ما شرب منه ......", show: "هرة",
+    need: [["هرة", "هر", "قط", "قطة"]], forbid: ["حمار", ...NEG] },
+  { type: "text", q: "ماذا يسمى الماء الطاهر المطهر غير المكروه؟", show: "الماء المطلق",
+    need: [["مطلق"]], forbid: ["مستعمل", "مشكوك", "نجس", "ليس", "لا"] },
+  { type: "text", q: "عرّف الماء النجس.", show: "هو الذي حلّت فيه نجاسة وكان قليلاً",
+    need: [["نجاسة", "نجاسه", "نجس"], ["قليل"]], forbid: ["كثير", "ليس"] },
+  { type: "text", q: "ما حكم الماء المستعمل؟", show: "طاهر غير مطهر",
+    need: [["طاهر"], NEG, ["مطهر", "يطهر"]], forbid: ["نجس", "مكروه", "مشكوك"] },
+  { type: "list", q: "اذكر ثلاثة على الأقل من المياه التي يجوز التطهير بها (افصل بينها بمسافة أو فاصلة).",
+    groups: WATERS, min: 3, show: "ماء السماء، البحر، النهر، الثلج، البرد، العين، البئر" },
+  { type: "text", q: "كم عدد أنواع المياه المذكورة التي يجوز التطهير بها؟", show: "سبعة (7)",
+    need: [["7", "سبعة", "سبع"]], forbid: NEG, exact: true }
+];
+
+/* ===== تصحيح الإجابات القريبة ===== */
+function normalize(s) {
+  return s
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")   // التشكيل والتطويل
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ئ/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[^\u0621-\u064A0-9\s]/g, " ")
+    .replace(/[،؛؟]/g, " ")
+    .trim();
+}
+
+// صيغ الكلمة: كما هي، وبدون «ال» و«و» وما شابه
+function forms(word) {
+  const list = [word];
+  const bare = word.replace(/^(وال|بال|فال|كال|ال|لل)(?=..)/, "");
+  if (bare !== word) list.push(bare);
+  if (word.length > 3 && word.startsWith("و")) list.push(...forms(word.slice(1)));
+  return list;
+}
+
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+// الكلمات القصيرة يجب أن تتطابق، والطويلة يُسمح فيها بخطأ إملائي
+function similar(word, key, exact) {
+  const k = normalize(key);
+  const allowed = exact || k.length <= 3 ? 0 : k.length <= 6 ? 1 : 2;
+  return forms(word).some(f => distance(f, k) <= allowed);
+}
+
+function grade(item, value) {
+  if (item.type === "choice" || item.type === "tf") return value === item.answer;
+  const words = normalize(value).split(/\s+/).filter(Boolean);
+  const has = (key, exact) => words.some(w => similar(w, key, exact));
+  if (item.type === "list") {
+    return item.groups.filter(g => g.some(k => has(k))).length >= item.min;
+  }
+  if (item.forbid.some(k => has(k, true))) return false;
+  return item.need.every(group => group.some(k => has(k, item.exact)));
+}
+
+/* ===== عرض الاختبار ===== */
+const form = document.getElementById("quiz");
+const result = document.getElementById("result");
+const checkBtn = document.getElementById("check");
+const NAMES = { choice: "اختيار من متعدد", tf: "صح أو خطأ", text: "إجابة كتابية", list: "تعداد" };
+let current = [];
+
+const shuffle = arr => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+function build() {
+  current = shuffle(QUESTIONS);
+  form.innerHTML = current.map((item, i) => {
+    let body;
+    if (item.type === "choice" || item.type === "tf") {
+      const options = item.type === "tf" ? ["صح", "خطأ"] : shuffle(item.options);
+      body = options.map(o => `<label><input type="radio" name="q${i}" value="${o}"> ${o}</label>`).join("");
+    } else {
+      body = `<input type="text" name="q${i}" placeholder="اكتب إجابتك هنا" autocomplete="off">`;
+    }
+    return `<div class="card"><span class="type">${NAMES[item.type]}</span>
+      <div class="q">${i + 1}. ${item.q}</div>${body}<div class="feedback"></div></div>`;
+  }).join("");
+  result.hidden = true;
+  checkBtn.hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function check() {
+  const data = new FormData(form);
+  let score = 0;
+  form.querySelectorAll(".card").forEach((card, i) => {
+    const item = current[i];
+    const ok = grade(item, data.get("q" + i) || "");
+    if (ok) score++;
+    card.classList.add(ok ? "ok" : "no");
+    card.querySelector(".feedback").textContent =
+      (ok ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة") + " — الجواب: " + (item.show || item.answer);
+    card.querySelectorAll("input").forEach(el => el.disabled = true);
+  });
+  const percent = Math.round(score / current.length * 100);
+  const msg = percent >= 85 ? "ممتاز 🌟" : percent >= 60 ? "جيد 👍" : "راجع الدرس وحاول مرة أخرى 📖";
+  result.textContent = `نتيجتك: ${score} من ${current.length} (${percent}%) — ${msg}`;
+  result.hidden = false;
+  checkBtn.hidden = true;
+  result.scrollIntoView({ behavior: "smooth" });
+}
+
+form.addEventListener("submit", e => e.preventDefault());
+checkBtn.addEventListener("click", check);
+document.getElementById("again").addEventListener("click", build);
+build();
+</script>
+</body>
+</html>
